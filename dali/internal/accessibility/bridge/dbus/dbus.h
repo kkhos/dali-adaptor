@@ -33,6 +33,7 @@
 #include <tuple>
 #include <type_traits>
 #include <unordered_map>
+#include <unistd.h>
 #include <vector>
 
 // INTERNAL INCLUDES
@@ -47,6 +48,11 @@ struct _Eina_Value;
 struct ObjectPath
 {
   std::string value;
+};
+
+struct UnixFileDescriptor
+{
+  int value{-1};
 };
 
 struct DBusWrapper
@@ -96,6 +102,7 @@ struct DBusWrapper
   eldbus_message_iter_arguments_append_impl_basic(bool, b)
   eldbus_message_iter_arguments_append_impl_basic_impl(const std::string&, std::string, s)
   eldbus_message_iter_arguments_append_impl_basic_impl(const ObjectPath&, ObjectPath, o)
+  eldbus_message_iter_arguments_append_impl_basic_impl(const UnixFileDescriptor&, UnixFileDescriptor, h)
 
 #undef eldbus_message_iter_arguments_append_impl_basic
 #undef eldbus_message_iter_arguments_append_impl_basic_impl
@@ -1224,6 +1231,27 @@ struct signature<ObjectPath> : signature_helper<signature<ObjectPath>>
     if(!DBUS_W->eldbus_message_iter_get_and_next_impl(iter, q)) return false;
     v = std::move(q.value);
     return true;
+  }
+};
+
+template<>
+struct signature<UnixFileDescriptor> : signature_helper<signature<UnixFileDescriptor>>
+{
+  static constexpr auto name_v = concat("unix_fd");
+  static constexpr auto sig_v  = concat("h");
+
+  static void set(const DBusWrapper::MessageIterPtr& iter, const UnixFileDescriptor& v)
+  {
+    DBUS_W->eldbus_message_iter_arguments_append_impl(iter, v);
+    if(v.value >= 0)
+    {
+      close(v.value);
+    }
+  }
+
+  static bool get(const DBusWrapper::MessageIterPtr& iter, UnixFileDescriptor& v)
+  {
+    return DBUS_W->eldbus_message_iter_get_and_next_impl(iter, v);
   }
 };
 

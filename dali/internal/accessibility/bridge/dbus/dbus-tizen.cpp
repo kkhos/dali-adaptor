@@ -367,6 +367,16 @@ struct DefaultDBusWrapper : public DBusWrapper
     return true;
   }
 
+  void eldbus_message_iter_arguments_append_impl(const MessageIterPtr& it, const UnixFileDescriptor& src) override
+  {
+    eldbus_message_iter_arguments_append(get(it), "h", src.value);
+  }
+
+  bool eldbus_message_iter_get_and_next_impl(const MessageIterPtr& it, UnixFileDescriptor& dst) override
+  {
+    return eldbus_message_iter_get_and_next(get(it), 'h', &dst.value);
+  }
+
   MessageIterPtr eldbus_message_iter_container_new_impl(const MessageIterPtr& it, int type, const std::string& sig) override
   {
     auto z = eldbus_message_iter_container_new(get(it), type, !sig.empty() ? sig.c_str() : NULL);
