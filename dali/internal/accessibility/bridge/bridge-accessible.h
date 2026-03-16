@@ -154,6 +154,11 @@ public:
   DBus::ValueOrError<std::string> DumpTree(Dali::Accessibility::Accessible::DumpDetailLevel detailLevel);
 
   /**
+   * @brief Dumps accessibility tree into memfd and returns unix fd over D-Bus.
+   */
+  DBus::ValueOrError<UnixFileDescriptor> DumpTreeFd(Dali::Accessibility::Accessible::DumpDetailLevel detailLevel);
+
+  /**
    * @copydoc Dali::Accessibility::Accessible::GetLocalizedRoleName()
    */
   DBus::ValueOrError<std::string> GetLocalizedRoleName();

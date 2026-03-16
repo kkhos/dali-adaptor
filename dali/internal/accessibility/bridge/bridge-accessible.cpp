@@ -24,6 +24,8 @@
 
 #include <algorithm>
 #include <iostream>
+#include <sys/mman.h>
+#include <unistd.h>
 
 // INTERNAL INCLUDES
 #include <dali/devel-api/adaptor-framework/window-devel.h>
@@ -620,6 +622,7 @@ void BridgeAccessible::RegisterInterfaces()
   AddFunctionToInterface(desc, "SetListenPostRender", &BridgeAccessible::SetListenPostRender);
   AddFunctionToInterface(desc, "GetNodeInfo", &BridgeAccessible::GetNodeInfo);
   AddFunctionToInterface(desc, "DumpTree", &BridgeAccessible::DumpTree);
+  AddFunctionToInterface(desc, "DumpTreeFd", &BridgeAccessible::DumpTreeFd);
   AddFunctionToInterface(desc, "GetStringProperty", &BridgeAccessible::GetStringProperty);
   mDbusServer.addInterface("/", desc, true);
 }
@@ -1247,6 +1250,34 @@ DBus::ValueOrError<std::string> BridgeAccessible::DumpTree(Accessible::DumpDetai
 {
   DALI_LOG_RELEASE_INFO("####################### DumpTree #######################\n");
   return FindSelf()->DumpTree(detailLevel);
+}
+
+DBus::ValueOrError<UnixFileDescriptor> BridgeAccessible::DumpTreeFd(Accessible::DumpDetailLevel detailLevel)
+{
+  DALI_LOG_RELEASE_INFO("####################### DumpTreeFd #######################\n");
+
+  auto treeDump = FindSelf()->DumpTree(detailLevel);
+  int  fd       = memfd_create("dali_a11y_tree", MFD_CLOEXEC);
+  if(fd < 0)
+  {
+    return DBus::Error{"memfd_create failed"};
+  }
+
+  auto dumpLength = treeDump.length();
+  auto bytes      = write(fd, treeDump.c_str(), dumpLength);
+  if(bytes != static_cast<ssize_t>(dumpLength))
+  {
+    close(fd);
+    return DBus::Error{"write failed"};
+  }
+
+  if(lseek(fd, 0, SEEK_SET) < 0)
+  {
+    close(fd);
+    return DBus::Error{"lseek failed"};
+  }
+
+  return UnixFileDescriptor{fd};
 }
 
 DBus::ValueOrError<std::string> BridgeAccessible::GetStringProperty(std::string key)
